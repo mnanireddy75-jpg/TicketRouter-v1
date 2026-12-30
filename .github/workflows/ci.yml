@@ -19,8 +19,30 @@ jobs:
   backend-ci:
     name: Backend validation
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
+
+      - name: Download production model release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p release models
+          gh release download model-v1.0.0 \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "ticketrouter-model-v1.zip" \
+            --dir release
+
+      - name: Extract production model
+        run: |
+          unzip -o release/ticketrouter-model-v1.zip -d models
+
+          test -f models/config.json
+          test -f models/model.pt
+          test -f models/featurizer.json
+          test -f models/weights.npz
+
+          echo "All model files found successfully."
 
       - uses: actions/setup-python@v5
         with:
@@ -52,9 +74,11 @@ jobs:
   frontend-ci:
     name: Frontend validation
     runs-on: ubuntu-latest
+
     defaults:
       run:
         working-directory: frontend
+
     steps:
       - uses: actions/checkout@v4
 
@@ -73,13 +97,14 @@ jobs:
       - name: Build frontend
         run: npm run build
 
-  
   docker-build-push:
     name: Build and publish Docker image
     runs-on: ubuntu-latest
+
     needs:
       - backend-ci
       - frontend-ci
+
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 
     steps:
@@ -122,4 +147,3 @@ jobs:
           tags: |
             ghcr.io/${{ github.repository }}:latest
             ghcr.io/${{ github.repository }}:${{ github.sha }}
-
